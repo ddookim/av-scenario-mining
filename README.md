@@ -3,7 +3,7 @@
 Pipeline that finds risky driving scenes (near-collisions, hard braking, cut-ins) in autonomous driving logs.
 Input is the public Argoverse 2 Motion Forecasting dataset.
 
-Status: week 2 of 8. Data access, loading, cleaning and a quality gate are in place. Risk metrics are not implemented yet.
+Status: week 3 of 8. Data access, cleaning, a quality gate and ego risk metrics (closest approach, time to collision) are in place. Event detection is not implemented yet.
 
 ## Quick start
 
@@ -11,6 +11,7 @@ Status: week 2 of 8. Data access, loading, cleaning and a quality gate are in pl
 uv sync
 uv run python scripts/fetch_sample.py --split val --count 50   # about 12 MB into data/raw/val
 uv run python -m av_mining.ingest --raw data/raw/val --out data/clean/val
+uv run python -m av_mining.compute_metrics --tracks data/clean/val/tracks.parquet --out data/metrics/val
 uv run pytest -q
 ```
 
@@ -23,12 +24,16 @@ uv run pytest -q
 | `src/av_mining/clean.py` | Cleaning rules, each one backed by a measurement ([docs/cleaning.md](docs/cleaning.md)) |
 | `src/av_mining/gate.py` | Scenario-level and run-level quality gate |
 | `src/av_mining/ingest.py` | Load, clean, gate and stream to Parquet with a JSON report |
+| `src/av_mining/metrics.py` | Closest point of approach and oriented-box time to collision ([docs/metrics.md](docs/metrics.md)) |
+| `src/av_mining/compute_metrics.py` | Runs the metrics over cleaned scenarios, one Parquet row group at a time |
 | `tests/fixtures/` | Two unmodified scenarios used by the tests |
 
-## Week 2 result (50 val scenarios)
+## Results on 50 val scenarios
 
-50/50 scenarios pass the gate. 100,919 rows written in 0.63 s, peak memory about 150 MB.
-Acceleration between valid rows went from p99.9 43 m/s^2 (max 187) to p99.9 10.3 (max 14.8).
+| Stage | Result |
+|---|---|
+| Cleaning | 50/50 scenarios pass the gate. 100,919 rows in 0.63 s, peak memory about 150 MB. Acceleration between valid rows: p99.9 43 to 10.3 m/s^2, max 187 to 14.8 |
+| Metrics | 85,290 ego-actor pairs in 0.35 s. 18 pairs with TTC under 2 s, in 4 scenarios |
 
 ## Data and license
 
